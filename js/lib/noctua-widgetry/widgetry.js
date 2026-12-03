@@ -65,6 +65,24 @@ function esc(str) {
 }
 
 /**
+ * esc(), plus the formatting that stored labels and comments carry:
+ * character references, <br>, and paired i/b/sub/sup tags without
+ * attributes. Everything else stays text.
+ */
+function fmt(str) {
+  var out = esc(str);
+  var pair = /&lt;(i|b|sub|sup)&gt;((?:(?!&lt;\/?(?:i|b|sub|sup)&gt;)[\s\S])*?)&lt;\/\1&gt;/gi;
+  var prev = null;
+  while (out !== prev) {
+    prev = out;
+    out = out.replace(pair, '<$1>$2</$1>');
+  }
+  out = out.replace(/&lt;br\s*\/?&gt;/gi, '<br />');
+  out = out.replace(/&amp;(#[0-9]{1,7}|#x[0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});/g, '&$1;');
+  return out;
+}
+
+/**
  * True when the whole value is an http(s) URL.
  */
 function linkable_p(str) {
@@ -94,7 +112,7 @@ function repaint_info(ecore, aid, info_div) {
     if (okay_annotations[ann.key()] && ann.value()) {
       anns += '<dd>' + '<small><strong>' +
         ann.key() + '</strong></small> ' +
-        esc(ann.value()) + '</dd>';
+        fmt(ann.value()) + '</dd>';
     }
   });
   if (anns === '') {
@@ -105,7 +123,7 @@ function repaint_info(ecore, aid, info_div) {
   var mtitle = '??? (title)';
   var tanns = ecore.get_annotations_by_key('title');
   if (tanns && tanns.length === 1) {
-    mtitle = esc(tanns[0].value());
+    mtitle = fmt(tanns[0].value());
   }
 
   // Basic validation.
@@ -461,7 +479,7 @@ function node_stack_object(enode, aid, ecore) {
   if (rdfs_label) {
     var trstr1 = '<tr class="bbop-mme-stack-tr">' +
       '<td class="bbop-mme-stack-td bbop-mme-stack-td-rdfslabel"><em style="color: grey;">' +
-      esc(rdfs_label) +
+      fmt(rdfs_label) +
       '</em></td></tr>';
     enode_stack_table.add_to(trstr1);
   }
@@ -2025,8 +2043,9 @@ function edit_annotations_modal(annotation_config, ecore, manager, entity_id,
 
         // For every one found, assemble the actual display
         // string while storing the ids for later use.
-        var kval = esc(ann.value());
+        var kval = fmt(ann.value());
         if (linkable_p(ann.value())) {
+          kval = esc(ann.value());
           kval = '<a href="' +
             kval + '" target="_blank">' +
             kval + '</a>';
@@ -2085,7 +2104,7 @@ function edit_annotations_modal(annotation_config, ecore, manager, entity_id,
                   } else if (linkable_p(ref_ann.value())) {
                     kval += '<br />' + rak + ': <a href="' + rav + '" target="_blank">' + rav + ' &#128279;</a>';
                   } else {
-                    kval += '<br /> ' + rak + ': ' + rav;
+                    kval += '<br /> ' + rak + ': ' + fmt(ref_ann.value());
                   }
                 }
               });
@@ -2225,7 +2244,7 @@ function edit_annotations_modal(annotation_config, ecore, manager, entity_id,
         out_cache.push('<li class="list-group-item">');
         out_cache.push(esc(unann.key()));
         out_cache.push(': ');
-        out_cache.push(esc(unann.value()));
+        out_cache.push(fmt(unann.value()));
         if (unann.value_type()) {
           out_cache.push(' [' + esc(unann.value_type()) + ']');
         }
