@@ -804,6 +804,8 @@ var MMEnvInit = function (model_json, in_relations, in_token) {
     // Try changing the color with context.
     var clr = aid.color(rn);
 
+    readable_rn = us.escape(readable_rn);
+
     // Append if there are comments, etc.
     var eanns = eedge.annotations();
     if (eanns.length !== 0) {

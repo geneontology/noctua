@@ -54,6 +54,23 @@ function build_token_link(url, token) {
 /**
  * Add edit model node contents to a descriptive table.
  */
+/**
+ * Text from a model, or from another client, as HTML text.
+ */
+function esc(str) {
+  if (str === null || typeof (str) === 'undefined') {
+    return '';
+  }
+  return us.escape(String(str));
+}
+
+/**
+ * True when the whole value is an http(s) URL.
+ */
+function linkable_p(str) {
+  return /^https?:\/\/[^\s"'<>]+$/.test(String(str));
+}
+
 function repaint_info(ecore, aid, info_div) {
 
   // Node and edge counts.
@@ -77,7 +94,7 @@ function repaint_info(ecore, aid, info_div) {
     if (okay_annotations[ann.key()] && ann.value()) {
       anns += '<dd>' + '<small><strong>' +
         ann.key() + '</strong></small> ' +
-        ann.value() + '</dd>';
+        esc(ann.value()) + '</dd>';
     }
   });
   if (anns === '') {
@@ -88,7 +105,7 @@ function repaint_info(ecore, aid, info_div) {
   var mtitle = '??? (title)';
   var tanns = ecore.get_annotations_by_key('title');
   if (tanns && tanns.length === 1) {
-    mtitle = tanns[0].value();
+    mtitle = esc(tanns[0].value());
   }
 
   // Basic validation.
@@ -119,7 +136,7 @@ function repaint_info(ecore, aid, info_div) {
       });
     }
     if (node_label === '') {
-      node_label = nid;
+      node_label = esc(nid);
     }
 
     // Probe the explanations.
@@ -144,7 +161,7 @@ function repaint_info(ecore, aid, info_div) {
   var half_cache = [];
   us.each(vio_cache, function (list, k) {
     half_cache.push('<dd>' + '<small><strong>' +
-      k + '</strong></small> <br /> ' +
+      esc(k) + '</strong></small> <br /> ' +
       list.join(',<br />') + '</dd>');
   });
   vios = half_cache.join(' ');
@@ -159,7 +176,7 @@ function repaint_info(ecore, aid, info_div) {
     // '</dd>',
     '<dt>ID</dt>',
     '<dd>',
-    ecore.get_id(),
+    esc(ecore.get_id()),
     '</dd>',
     '<dt>Name</dt>',
     '<dd>',
@@ -444,7 +461,7 @@ function node_stack_object(enode, aid, ecore) {
   if (rdfs_label) {
     var trstr1 = '<tr class="bbop-mme-stack-tr">' +
       '<td class="bbop-mme-stack-td bbop-mme-stack-td-rdfslabel"><em style="color: grey;">' +
-      rdfs_label +
+      esc(rdfs_label) +
       '</em></td></tr>';
     enode_stack_table.add_to(trstr1);
   }
@@ -519,10 +536,10 @@ function node_stack_object(enode, aid, ecore) {
               // In this case (which should be the only possible
               // case), we'll capture the ID and pair it with an
               // ID.
-              _add_table_row(x_type, rel_color, rel + '(',
+              _add_table_row(x_type, rel_color, esc(rel) + '(',
                 ')<sup id="' + elt_id + '"><span class="bbop-noctua-embedded-evidence-symbol-with">E</button></sup>');
             } else {
-              _add_table_row(x_type, rel_color, rel + '(',
+              _add_table_row(x_type, rel_color, esc(rel) + '(',
                 ')<sup id="' + elt_id + '"><span class="bbop-noctua-embedded-evidence-symbol-without">&nbsp;</button></sup>');
             }
           });
@@ -1207,14 +1224,14 @@ function edit_node_modal(ecore, manager, enode, relations, aid, gserv, gconf, iw
         each(snode.types(), function (stype) {
           scache.push(type_to_span(stype));
         });
-        var slabel = scache.join(' / ') || '<none>';
+        var slabel = scache.join(' / ') || '&lt;none&gt;';
 
         // See if we can get the edge labeling.
         var edge_labels = [];
         var edges = sub.get_edges(tid, snid);
         if (edges && edges.length > 0) {
           each(edges, function (e) {
-            edge_labels.push(e.label() || e.predicate_id());
+            edge_labels.push(esc(e.label() || e.predicate_id()));
           });
         }
 
@@ -1664,17 +1681,17 @@ function edit_annotations_modal(annotation_config, ecore, manager, entity_id,
   if (ecore.get_id() === entity_id) {
     entity = ecore;
     entity_type = 'model';
-    entity_title = entity_id;
+    entity_title = esc(entity_id);
   } else if (ecore.get_node(entity_id)) {
     entity = ecore.get_node(entity_id);
     entity_type = 'individual';
-    entity_title = entity_id;
+    entity_title = esc(entity_id);
   } else if (ecore.get_edge_by_id(entity_id)) {
     entity = ecore.get_edge_by_id(entity_id);
     entity_type = 'fact';
-    entity_title = entity.source() + ' / ' +
+    entity_title = esc(entity.source() + ' / ' +
       entity.relation() + ' / ' +
-      entity.target();
+      entity.target());
   } else {
     // TODO: Apparently a bum ID.
   }
@@ -2008,8 +2025,8 @@ function edit_annotations_modal(annotation_config, ecore, manager, entity_id,
 
         // For every one found, assemble the actual display
         // string while storing the ids for later use.
-        var kval = ann.value();
-        if (kval.split('http://').length === 2) { // cheap link
+        var kval = esc(ann.value());
+        if (linkable_p(ann.value())) {
           kval = '<a href="' +
             kval + '" target="_blank">' +
             kval + '</a>';
@@ -2023,7 +2040,7 @@ function edit_annotations_modal(annotation_config, ecore, manager, entity_id,
           // fully exploded and there is no subgraph.
           var ref_val = ann.value();
           var ref_sub = entity.get_referenced_subgraph_by_id(ref_val);
-          kval = '(evidence annotation for: ' + ref_val + ')';
+          kval = '(evidence annotation for: ' + esc(ref_val) + ')';
           if (ref_sub) { // we found the subgraph
             kval = '';
             // Collect class expressions, just using
@@ -2055,19 +2072,20 @@ function edit_annotations_modal(annotation_config, ecore, manager, entity_id,
                 //console.log('ref_ann.key():' + ref_ann.key() );
                 if (ref_ann.key() !== 'hint-layout-x' &&
                   ref_ann.key() !== 'hint-layout-y') {
-                  var rav = ref_ann.value();
+                  var rav = esc(ref_ann.value());
+                  var rak = esc(ref_ann.key());
                   // link pmids silly
                   if (rav.split('PMID:').length === 2) {
                     var pmid = rav.split('PMID:')[1];
                     var pmid_uuid = bbop_core.uuid();
-                    kval += '<br />' + ref_ann.key() + ': <a id="' + pmid_uuid + '" href="http://pmid.us/' + pmid + '" target="_blank">' + 'PMID:' + pmid + ' &#128279;</a>';
+                    kval += '<br />' + rak + ': <a id="' + pmid_uuid + '" href="http://pmid.us/' + pmid + '" target="_blank">' + 'PMID:' + pmid + ' &#128279;</a>';
                     // As well, capture for later.
                     app_hooks['remote-pmid'][pmid_uuid] =
                       {'pmid': pmid};
-                  } else if (rav.split('http://').length === 2) {
-                    kval += '<br />' + ref_ann.key() + ': <a href="' + rav + '" target="_blank">' + rav + ' &#128279;</a>';
+                  } else if (linkable_p(ref_ann.value())) {
+                    kval += '<br />' + rak + ': <a href="' + rav + '" target="_blank">' + rav + ' &#128279;</a>';
                   } else {
-                    kval += '<br /> ' + ref_ann.key() + ': ' + rav;
+                    kval += '<br /> ' + rak + ': ' + rav;
                   }
                 }
               });
@@ -2205,11 +2223,11 @@ function edit_annotations_modal(annotation_config, ecore, manager, entity_id,
       each(all_undefined_annotations, function (unann) {
 
         out_cache.push('<li class="list-group-item">');
-        out_cache.push(unann.key());
+        out_cache.push(esc(unann.key()));
         out_cache.push(': ');
-        out_cache.push(unann.value());
+        out_cache.push(esc(unann.value()));
         if (unann.value_type()) {
-          out_cache.push(' [' + unann.value_type() + ']');
+          out_cache.push(' [' + esc(unann.value_type()) + ']');
         }
         out_cache.push('</li>');
       });
@@ -2551,7 +2569,7 @@ function edit_annotations_modal(annotation_config, ecore, manager, entity_id,
               var cln_ce = [];
               us.each(prof.class_expressions, function (ce) {
                 cln_ce.push(ce.class_id());
-                cln_ce_str.push(ce.to_string_plus());
+                cln_ce_str.push(esc(ce.to_string_plus()));
                 //console.log(ce);
                 ce_cache[ce.class_id()] = true;
               });
@@ -2591,8 +2609,8 @@ function edit_annotations_modal(annotation_config, ecore, manager, entity_id,
                 // Avoid dupes.
                 var line = [
                   cln_ce_str.join(' / '),
-                  cln_src.join(' / '),
-                  cln_with.join(' / '),
+                  esc(cln_src.join(' / ')),
+                  esc(cln_with.join(' / ')),
                   cln_btn.to_string(),
                 ];
                 // console.log('line', line);
@@ -2804,16 +2822,16 @@ function reporter(output_id) {
     out += _date_str() + ': ';
     if (uid && color) {
       out += '<span class="bbop-mme-message-uid" style="color:' +
-        color + ';">' + uid + '</span>: ';
+        esc(color) + ';">' + esc(uid) + '</span>: ';
     } else if (uid) {
-      out += '<span class="bbop-mme-message-uid">' + uid + '</span>: ';
+      out += '<span class="bbop-mme-message-uid">' + esc(uid) + '</span>: ';
     }
 
     // Complicated datagram.
-    var intent = message['intention'] || '??? (intention)';
+    var intent = esc(message['intention'] || '??? (intention)');
     var sig = message['signal'] || '??? (signal)';
-    var mess = message['message'] || '??? (message)';
-    var mess_type = message['message_type'] || '??? (meesage_type)';
+    var mess = esc(message['message'] || '??? (message)');
+    var mess_type = esc(message['message_type'] || '??? (meesage_type)');
 
     // make a sensible message.
     if (mess_type === 'error') {
@@ -2905,9 +2923,9 @@ function user_check(barista_loc, given_token, elt_id,
         if (user_group_id === group_id) {
           // Bold if it is our current group.
           ret = '<li><a id=' + fresh_id + ' href="#">' +
-            chk + group_label + '</a></li>';
+            chk + esc(group_label) + '</a></li>';
           eid2gid[fresh_id] = group_id;
-          selected_group = group_label;
+          selected_group = esc(group_label);
           something_checked_p = true;
         } else if (user_uri === group_id) {
           // Bold if our "none" group.
@@ -2924,7 +2942,7 @@ function user_check(barista_loc, given_token, elt_id,
         } else {
           // Regular unchecked selection.
           ret = '<li><a id=' + fresh_id + ' href="#">' +
-            box + group_label + '</a></li>';
+            box + esc(group_label) + '</a></li>';
           eid2gid[fresh_id] = group_id;
         }
 
@@ -2932,7 +2950,7 @@ function user_check(barista_loc, given_token, elt_id,
       };
 
       // Try and get the best user name we can.
-      var name = data['nickname'] || data['uri'];
+      var name = esc(data['nickname'] || data['uri']);
 
       // If there is group information, create an active widget,
       // otherwise create a silent one.
@@ -3046,8 +3064,8 @@ function type_to_span(in_type, color) {
 
   var text = null;
 
-  var min = in_type.to_string();
-  var more = in_type.to_string_plus();
+  var min = esc(in_type.to_string());
+  var more = esc(in_type.to_string_plus());
   if (color) {
     text = '<span ' + 'style="background-color: ' + color + ';" ' +
       'alt="' + more + '" ' + 'title="' + more + '">' + min + '</span>';
@@ -3069,7 +3087,7 @@ function type_to_full(in_type, aid) {
 
   var t = in_type.type();
   if (t === 'class' || t === 'complement') { // if simple, the easy way out
-    text = in_type.to_string_plus();
+    text = esc(in_type.to_string_plus());
   } else {
     // For everything else, we're gunna hafta do a little
     // lifting...
@@ -3114,7 +3132,7 @@ function type_to_full(in_type, aid) {
       cache = [
         '<table width="80%" class="table table-bordered table-hover table-condensed mme-type-table">',
         '<thead style="background-color: ' + aid.color(pid) + ';">',
-        plabel,
+        esc(plabel),
         '</thead>',
         '<tbody>'
       ];
